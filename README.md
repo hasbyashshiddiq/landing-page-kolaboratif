@@ -1,3 +1,4 @@
+<img width="896" height="411" alt="landingpage" src="https://github.com/user-attachments/assets/784b0aa7-d93f-427b-9ce7-37c35b5f590c" />
 # Proyek Kolaboratif: SIP Surat SaaS (Aplikasi Persuratan & TTE Digital Sekolah)
 
 ## 1. Tangkapan Layar (Screenshot) Landing Page

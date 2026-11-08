@@ -3,7 +3,7 @@
 
 ---
 
-##  Daftar Menu & Tangkapan Layar (Screenshot) Sistem
+
 
 Berikut adalah dokumentasi detail dari tampilan antarmuka dan fungsi seluruh menu yang telah kami bangun pada proyek kolaboratif ini:
 
@@ -54,7 +54,7 @@ Merupakan pusat kendali (*Command Center*) bagi staf TU maupun Kepala Sekolah. D
 
 ---
 
-## 🛠️ Penjelasan Lengkap Tema Kolaboratif
+##  Penjelasan Lengkap Tema Kolaboratif
 
 ### **Latar Belakang & Tema**
 Proyek ini mengusung tema **"Digitalisasi Tata Kelola Administrasi dan Pengesahan Dokumen Sekolah Berbasis SaaS (Software as a Service)"**. Tema ini dilatarbelakangi oleh banyaknya institusi pendidikan yang masih terjebak pada birokrasi persuratan manual—mengakibatkan penumpukan kertas, lambatnya pengesahan saat pimpinan tidak di tempat, dan tingginya risiko dokumen hilang/rusak.

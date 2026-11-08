@@ -3,14 +3,13 @@
 
 ---
 
-Kelas			: Informatika 5B
+Kelas		: Informatika 5B
 Kelompok 	: 2
-Anggota 	: - Hasby Ash-Shiddiq (240160121042)
-			      - Muhamad Abdul Rokib (240160121071)
-			      - M. Inzaghi Dliyaul Awliya Romedona (240160121127)
-		    	  - Oki Hoeruman (240160121045)
-		    	  - Rama Widia Jaya Saputra (240160121100)
-
+Anggota 	: Hasby Ash-Shiddiq (240160121042)
+			  Muhamad Abdul Rokib (240160121071)
+			  M. Inzaghi Dliyaul Awliya Romedona (240160121127)
+			  Oki Hoeruman (240160121045)
+			  Rama Widia Jaya Saputra (240160121100)
 
 Berikut adalah dokumentasi detail dari tampilan antarmuka dan fungsi seluruh menu yang telah kami bangun pada proyek kolaboratif ini:
 

@@ -1,9 +1,9 @@
-# 🚀 Dokumentasi Proyek Kolaboratif: SIP Surat SaaS
+#  Dokumentasi Proyek Kolaboratif: SIP Surat SaaS
 *(Aplikasi Persuratan & Tanda Tangan Elektronik / TTE Digital Sekolah)*
 
 ---
 
-## 📌 Daftar Menu & Tangkapan Layar (Screenshot) Sistem
+##  Daftar Menu & Tangkapan Layar (Screenshot) Sistem
 
 Berikut adalah dokumentasi detail dari tampilan antarmuka dan fungsi seluruh menu yang telah kami bangun pada proyek kolaboratif ini:
 

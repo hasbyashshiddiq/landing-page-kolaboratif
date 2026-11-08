@@ -3,7 +3,7 @@
 
 ---
 
-
+Kelompok 2 Informatika 5B
 
 Berikut adalah dokumentasi detail dari tampilan antarmuka dan fungsi seluruh menu yang telah kami bangun pada proyek kolaboratif ini:
 

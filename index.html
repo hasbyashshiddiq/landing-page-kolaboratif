@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNC Monitor — Executive MQTT (GitHub Pages)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0A0B0E',
+            surface: '#12141A',
+            borderSubtle: '#1F2430',
+            gold: {
+              DEFAULT: '#D4AF37',
+              light: '#E8C96B',
+              muted: 'rgba(212, 175, 55, 0.14)',
+              border: 'rgba(212, 175, 55, 0.32)',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0A0B0E;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(212, 175, 55, 0.08), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 100%, rgba(16, 185, 129, 0.04), transparent);
+    }
+    .panel {
+      background: linear-gradient(180deg, rgba(20, 23, 30, 0.96) 0%, rgba(15, 17, 23, 0.96) 100%);
+      border: 1px solid #1F2430;
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    }
+    .panel-gold {
+      background: linear-gradient(180deg, rgba(28, 25, 18, 0.92) 0%, rgba(16, 17, 22, 0.96) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.32);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0A0B0E; }
+    ::-webkit-scrollbar-thumb { background: #2A303E; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #D4AF37; }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen font-sans antialiased">
+
+  <header class="sticky top-0 z-20 backdrop-blur-xl bg-obsidian/80 border-b border-borderSubtle">
+    <div class="max-w-7xl mx-auto px-4 md:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gold-muted border border-gold-border flex items-center justify-center text-gold-light font-mono text-sm font-semibold">
+          CNC
+        </div>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-white">CNC Monitor <span class="text-gold-light font-normal">| Executive</span></h1>
+          <p class="text-[11px] uppercase tracking-[0.14em] text-slate-400">GitHub Pages &bull; EMQX WSS &bull; Cloudflare Worker AI</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span id="badgeMqtt" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-borderSubtle text-slate-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+          MQTT: Disconnected
+        </span>
+        <span id="badgeDevice" class="px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-borderSubtle text-slate-300">
+          ESP32: Offline
+        </span>
+        <span id="badgeMode" class="px-3.5 py-1.5 rounded-full text-xs font-semibold tracking-wide bg-gold-muted border border-gold-border text-gold-light">
+          MODE: MENUNGGU
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 md:px-8 py-7 space-y-6">
+
+    <!-- Koneksi EMQX Cloud (WSS) -->
+    <section class="panel rounded-2xl p-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 mb-4">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Koneksi Broker EMQX (WebSockets TLS)</h2>
+        <span class="text-[11px] text-slate-500">Tanpa database &bull; Log sesi di memori browser</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
+        <input id="mqttUrl" type="text" value="wss://r2f2df61.aka.eu-central-1.emqxsl.com:8084/mqtt"
+               placeholder="wss://...:8084/mqtt"
+               class="md:col-span-2 bg-obsidian/80 border border-borderSubtle rounded-xl px-3.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-gold/60" />
+        <input id="mqttUser" type="text" value="dashboard-iot" placeholder="Username"
+               class="bg-obsidian/80 border border-borderSubtle rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-gold/60" />
+        <input id="mqttPass" type="password" placeholder="Password EMQX"
+               class="bg-obsidian/80 border border-borderSubtle rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-gold/60" />
+        <input id="topicPrefix" type="text" value="cnc/hasby" placeholder="Topic prefix"
+               class="bg-obsidian/80 border border-borderSubtle rounded-xl px-3.5 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-gold/60" />
+        <button id="btnConnect" onclick="connectMqtt()"
+                class="bg-gold hover:bg-gold-light text-obsidian rounded-xl px-4 py-2 text-xs font-semibold tracking-wide transition">
+          Connect
+        </button>
+      </div>
+    </section>
+
+    <!-- KPI Utama -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="panel rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Suhu Ruangan</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">DHT11</span>
+        </div>
+        <div id="valTemp" class="font-mono text-4xl font-semibold text-white mt-4">-- <span class="text-xl text-gold-light">°C</span></div>
+        <div class="text-xs text-slate-500 mt-2">Batas kipas: <span class="text-slate-300 font-mono">30.0°C</span></div>
+      </div>
+
+      <div class="panel rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Motor DC 130</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">D26</span>
+        </div>
+        <div id="valMotor" class="text-3xl font-semibold text-slate-300 mt-4">MATI</div>
+        <div class="text-xs text-slate-500 mt-2">Relay COM–NO (9V)</div>
+      </div>
+
+      <div class="panel rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Alarm & Kunci</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">D15</span>
+        </div>
+        <div id="valBuzzer" class="text-3xl font-semibold text-slate-300 mt-4">DIAM</div>
+        <div id="valLatch" class="text-xs text-slate-500 mt-2">Kunci Api: <span class="text-slate-300">TIDAK AKTIF</span></div>
+      </div>
+
+      <div class="panel rounded-2xl p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-400">Signal Tower</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10">LED</span>
+        </div>
+        <div class="flex items-center gap-3.5 mt-4">
+          <div id="ledRed" class="w-6 h-6 rounded-full bg-white/5 border border-white/10"></div>
+          <div id="ledYellow" class="w-6 h-6 rounded-full bg-white/5 border border-white/10"></div>
+          <div id="ledGreen" class="w-6 h-6 rounded-full bg-white/5 border border-white/10"></div>
+          <span id="valLedText" class="font-mono text-sm font-semibold text-slate-300 ml-1">OFF</span>
+        </div>
+        <div class="text-xs text-slate-500 mt-2 font-mono">D13 &bull; D14 &bull; D27</div>
+      </div>
+    </section>
+
+    <!-- Sensor & Kontrol -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="panel rounded-2xl p-6 lg:col-span-2">
+        <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mb-5">Status Komponen Sensor</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div id="boxVib" class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+            <div class="flex justify-between text-xs text-slate-400"><span>Sensor Getar</span><span class="font-mono text-[10px] text-slate-500">D34</span></div>
+            <div id="valVib" class="text-lg font-semibold text-emerald-400 mt-2">AMAN</div>
+          </div>
+          <div id="boxSound" class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+            <div class="flex justify-between text-xs text-slate-400"><span>Sensor Suara</span><span class="font-mono text-[10px] text-slate-500">D35</span></div>
+            <div id="valSound" class="text-lg font-semibold text-emerald-400 mt-2">AMAN</div>
+          </div>
+          <div id="boxFlame" class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+            <div class="flex justify-between text-xs text-slate-400"><span>Sensor Api</span><span class="font-mono text-[10px] text-slate-500">D33</span></div>
+            <div id="valFlame" class="text-lg font-semibold text-emerald-400 mt-2">AMAN</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel rounded-2xl p-6 flex flex-col justify-between">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Kontrol Jarak Jauh</h2>
+          <p class="text-xs text-slate-500 mt-1.5 mb-4">Publish langsung ke <code id="cmdTopicView" class="font-mono text-gold-light">cnc/hasby/cmd</code></p>
+        </div>
+        <div class="space-y-2.5">
+          <button onclick="sendCmd('POWER_ON')" class="w-full py-2.5 rounded-xl bg-gold hover:bg-gold-light text-obsidian text-sm font-semibold transition">Nyalakan Sistem (ON)</button>
+          <button onclick="sendCmd('POWER_OFF')" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-sm font-medium transition">Matikan Sistem (OFF)</button>
+          <button onclick="sendCmd('RESET_FIRE')" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-sm font-semibold transition">Reset Kunci Api (D25)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grafik & AI (Cloudflare Worker Proxy) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="panel rounded-2xl p-6 lg:col-span-2 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Tren Suhu Sesi (°C)</h2>
+          <button onclick="clearSessionLogs()" class="text-[11px] text-slate-400 hover:text-gold-light">Reset Log Sesi</button>
+        </div>
+        <div class="h-72 flex-1">
+          <canvas id="tempChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel-gold rounded-2xl p-6 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-gold-light">Gemini AI (Worker)</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-gold-muted border border-gold-border text-gold-light">Secret Safe</span>
+        </div>
+        <textarea id="aiQuestion" rows="3" placeholder="Tanyakan prediksi / rekomendasi..."
+                  class="w-full bg-obsidian/80 border border-borderSubtle rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-gold/60"></textarea>
+        <button id="btnAi" onclick="analyzeSessionAi()"
+                class="w-full py-2.5 rounded-xl bg-gradient-to-r from-gold to-gold-light text-obsidian text-xs font-semibold transition">
+          Analisis Log Sesi
+        </button>
+        <div id="aiResult" class="bg-obsidian/80 border border-borderSubtle rounded-xl p-3 text-xs text-slate-300 whitespace-pre-wrap h-48 overflow-y-auto">
+          API key disimpan aman di Cloudflare Worker. Klik "Analisis Log Sesi" untuk meminta ringkasan telemetri.
+        </div>
+      </div>
+    </section>
+
+    <!-- Log Sesi -->
+    <section class="panel rounded-2xl p-6">
+      <h2 class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 mb-3">Log Event Sesi</h2>
+      <pre id="logBox" class="bg-obsidian/90 border border-borderSubtle rounded-xl p-4 font-mono text-xs text-slate-300 h-44 overflow-y-auto"></pre>
+    </section>
+  </main>
+
+  <script>
+    // Ganti dengan URL Cloudflare Worker Anda:
+    const WORKER_AI_URL = "https://holy-dawn-c59c.hasbyalcacer.workers.dev/";
+
+    let client = null;
+    const telemetryHistory = [];
+    const eventHistory = [];
+    const el = (id) => document.getElementById(id);
+
+    const ctx = el('tempChart').getContext('2d');
+    const goldGradient = ctx.createLinearGradient(0, 0, 0, 260);
+    goldGradient.addColorStop(0, 'rgba(212, 175, 55, 0.28)');
+    goldGradient.addColorStop(1, 'rgba(212, 175, 55, 0.0)');
+
+    const tempChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Suhu (°C)',
+          data: [],
+          borderColor: '#E8C96B',
+          backgroundColor: goldGradient,
+          borderWidth: 2,
+          fill: true,
+          tension: 0.35,
+          pointRadius: 2
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#94A3B8' } } },
+        scales: {
+          x: { ticks: { color: '#64748B', maxTicksLimit: 10 }, grid: { color: 'rgba(255,255,255,0.03)' } },
+          y: { suggestedMin: 20, suggestedMax: 45, ticks: { color: '#64748B' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+
+    function addLog(msg) {
+      const t = new Date().toLocaleTimeString('id-ID');
+      const line = `[${t}] ${msg}`;
+      eventHistory.push(line);
+      if (eventHistory.length > 60) eventHistory.shift();
+      el('logBox').textContent = eventHistory.join('\n');
+      el('logBox').scrollTop = el('logBox').scrollHeight;
+    }
+
+    function clearSessionLogs() {
+      telemetryHistory.length = 0;
+      eventHistory.length = 0;
+      tempChart.data.labels = [];
+      tempChart.data.datasets[0].data = [];
+      tempChart.update();
+      el('logBox').textContent = '';
+    }
+
+    function getPrefix() {
+      return el('topicPrefix').value.trim().replace(/\/+$/, '') || 'cnc/hasby';
+    }
+
+    function setSensorBox(boxId, valId, detected) {
+      const box = el(boxId), val = el(valId);
+      if (detected) {
+        box.className = 'rounded-xl border border-rose-500/40 bg-rose-500/10 p-4';
+        val.className = 'text-lg font-semibold text-rose-400 mt-2';
+        val.textContent = 'TERDETEKSI';
+      } else {
+        box.className = 'rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4';
+        val.className = 'text-lg font-semibold text-emerald-400 mt-2';
+        val.textContent = 'AMAN';
+      }
+    }
+
+    function updateLed(led) {
+      el('ledRed').className = 'w-6 h-6 rounded-full border ' + (led === 'RED' ? 'bg-rose-500 border-rose-300 shadow-[0_0_12px_rgba(244,63,94,0.65)]' : 'bg-white/5 border-white/10');
+      el('ledYellow').className = 'w-6 h-6 rounded-full border ' + (led === 'YELLOW' ? 'bg-amber-400 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.6)]' : 'bg-white/5 border-white/10');
+      el('ledGreen').className = 'w-6 h-6 rounded-full border ' + (led === 'GREEN' ? 'bg-emerald-400 border-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.6)]' : 'bg-white/5 border-white/10');
+      el('valLedText').textContent = led || 'OFF';
+    }
+
+    function connectMqtt() {
+      if (client) client.end(true);
+      const url = el('mqttUrl').value.trim();
+      const prefix = getPrefix();
+      el('cmdTopicView').textContent = `${prefix}/cmd`;
+
+      const opts = {
+        clientId: 'gh_cnc_' + Math.random().toString(16).slice(2, 8),
+        clean: true,
+        reconnectPeriod: 3000,
+      };
+      if (el('mqttUser').value.trim()) opts.username = el('mqttUser').value.trim();
+      if (el('mqttPass').value) opts.password = el('mqttPass').value;
+
+      el('badgeMqtt').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> MQTT: Connecting...';
+      client = mqtt.connect(url, opts);
+
+      client.on('connect', () => {
+        el('badgeMqtt').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> MQTT: Connected';
+        client.subscribe([`${prefix}/telemetry`, `${prefix}/event`, `${prefix}/status`]);
+        addLog(`Terhubung ke ${url}`);
+      });
+
+      client.on('offline', () => {
+        el('badgeMqtt').innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> MQTT: Offline';
+      });
+
+      client.on('error', (err) => addLog(`MQTT Error: ${err.message}`));
+
+      client.on('message', (topic, payloadBuf) => {
+        const raw = payloadBuf.toString();
+        if (topic.endsWith('/status')) {
+          const st = raw.trim();
+          el('badgeDevice').textContent = `ESP32: ${st}`;
+          addLog(`STATUS -> ${st}`);
+          return;
+        }
+        if (topic.endsWith('/event')) {
+          addLog(`EVENT -> ${raw}`);
+          return;
+        }
+        if (topic.endsWith('/telemetry')) {
+          try {
+            const d = JSON.parse(raw);
+            el('badgeDevice').textContent = 'ESP32: online';
+            el('badgeMode').textContent = `MODE: ${d.power ? (d.mode || 'NORMAL') : 'MATI'}`;
+            el('valTemp').innerHTML = (typeof d.temp === 'number') ? `${d.temp.toFixed(1)} <span class="text-xl text-gold-light">°C</span>` : '-- <span class="text-xl text-gold-light">°C</span>';
+            el('valMotor').textContent = d.motor ? 'MENYALA' : 'MATI';
+            el('valMotor').className = 'text-3xl font-semibold mt-4 ' + (d.motor ? 'text-emerald-400' : 'text-slate-400');
+            el('valBuzzer').textContent = d.buzzer ? 'BUNYI' : 'DIAM';
+            el('valBuzzer').className = 'text-3xl font-semibold mt-4 ' + (d.buzzer ? 'text-rose-400' : 'text-slate-400');
+            el('valLatch').innerHTML = `Kunci Api: <span class="${d.fireLatch ? 'text-rose-400 font-semibold' : 'text-slate-300'}">${d.fireLatch ? 'AKTIF' : 'TIDAK AKTIF'}</span>`;
+
+            setSensorBox('boxVib', 'valVib', Number(d.vib) === 1);
+            setSensorBox('boxSound', 'valSound', Number(d.sound) === 1);
+            setSensorBox('boxFlame', 'valFlame', Number(d.flame) === 1);
+            updateLed(d.led);
+
+            const label = new Date().toLocaleTimeString('id-ID');
+            telemetryHistory.push({ t: label, ...d });
+            if (telemetryHistory.length > 40) telemetryHistory.shift();
+
+            tempChart.data.labels = telemetryHistory.map(x => x.t);
+            tempChart.data.datasets[0].data = telemetryHistory.map(x => x.temp);
+            tempChart.update('none');
+          } catch (e) {
+            addLog(`JSON invalid: ${raw}`);
+          }
+        }
+      });
+    }
+
+    function sendCmd(cmd) {
+      if (!client || !client.connected) {
+        addLog('Gagal kirim: MQTT belum terhubung.');
+        return;
+      }
+      const topic = `${getPrefix()}/cmd`;
+      client.publish(topic, JSON.stringify({ cmd }));
+      addLog(`CMD -> ${topic}: ${cmd}`);
+    }
+
+    async function analyzeSessionAi() {
+      if (WORKER_AI_URL.includes("<subdomain>")) {
+        el('aiResult').textContent = 'Ganti WORKER_AI_URL dengan URL Cloudflare Worker Anda terlebih dahulu.';
+        return;
+      }
+      const btn = el('btnAi');
+      btn.disabled = true;
+      btn.textContent = 'Menganalisis...';
+      el('aiResult').textContent = 'Meminta analisis ke Cloudflare Worker...';
+
+      try {
+        const res = await fetch(WORKER_AI_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            telemetry: telemetryHistory.slice(-20),
+            events: eventHistory.slice(-20),
+            question: el('aiQuestion').value.trim(),
+          }),
+        });
+        const data = await res.json();
+        el('aiResult').textContent = data.ok ? data.analysis : `Gagal: ${data.error}`;
+      } catch (e) {
+        el('aiResult').textContent = `Error: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analisis Log Sesi';
+      }
+    }
+  </script>
+</body>
+</html>
